@@ -1,15 +1,20 @@
 from flask import Flask, jsonify, render_template, request, redirect, url_for
 import json
+import os
+from threading import Lock
 
 app = Flask(__name__)
-
+DATA_FILE = 'articles.json'
+file_lock = Lock()
 
 def load_articles():
-    with open("articles.json", "r") as f:
+    if not os.path.exists(DATA_FILE):
+        return []  # Return empty list if file doesn’t exist
+    with file_lock, open(DATA_FILE, "r") as f:
         return json.load(f)
 
 def save_articles(articles):
-    with open("articles.json", "w") as f:
+    with file_lock, open(DATA_FILE, "w") as f:
         json.dump(articles, f, indent=4)
 
 @app.route("/api/articles")
@@ -21,7 +26,6 @@ def home():
     articles = load_articles()
     return render_template("index.html", articles=articles)
 
-
 @app.route("/add", methods=["GET", "POST"])
 def add_article():
     if request.method == "POST":
@@ -30,7 +34,7 @@ def add_article():
 
         articles = load_articles()
         new_article = {
-            "id": len(articles) + 1,
+            "id": max([a["id"] for a in articles], default=0) + 1,
             "title": title,
             "content": content
         }
@@ -45,7 +49,7 @@ def delete_article(article_id):
     articles = load_articles()
     articles = [a for a in articles if a["id"] != article_id]
 
-
+    # Reassign IDs for consistency
     for i, article in enumerate(articles, start=1):
         article["id"] = i
 
